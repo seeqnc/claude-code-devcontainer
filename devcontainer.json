@@ -86,5 +86,5 @@
   "initializeCommand": "{ test -f \"$HOME/.gitconfig\" || touch \"$HOME/.gitconfig\"; } && mkdir -p \"$HOME/.claude/commands\" \"$HOME/.claude/skills\" \"$HOME/.claude/rules\" \"$HOME/.claude/docs\" && { test -f \"$HOME/.claude/CLAUDE.md\" || touch \"$HOME/.claude/CLAUDE.md\"; } && mkdir -p \"$HOME/.codex/skills\" && { test -f \"$HOME/.codex/hooks.json\" || echo '{}' > \"$HOME/.codex/hooks.json\"; } && mkdir -p \"$HOME/.pi/agent/skills\" \"$HOME/.pi/agent/extensions\" && { test -f \"$HOME/.pi/agent/settings.json\" || echo '{}' > \"$HOME/.pi/agent/settings.json\"; } && { test -f \"$HOME/.pi/agent/models.json\" || echo '{}' > \"$HOME/.pi/agent/models.json\"; }",
   "workspaceFolder": "/workspace",
   "postCreateCommand": "uv run --no-project /opt/post_install.py",
-  "postStartCommand": "/opt/rex-start.sh"
+  "postStartCommand": "[ ! -x /opt/rex-start.sh ] || /opt/rex-start.sh || echo 'rex-start.sh failed (see above); the container is otherwise ready' >&2"
 }

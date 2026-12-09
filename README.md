@@ -345,7 +345,7 @@ git status      # Works — full git history, commits, rebases all functional
 
 ## Rex Sessions
 
-[Rex](https://www.superlogical.com/rex) is a terminal multiplexer whose server holds the sessions and whose clients (Rex for Mac, Rex for iOS, the `rex` CLI) attach to it. The image ships the `rex` binary. With `DEVC_REX=1` in `.devc.env`, each container runs its own Rex server and joins your tailnet as device `devc-<project folder>` using Rex's built-in Tailscale.
+[Rex](https://www.superlogical.com/rex) is a terminal multiplexer whose server holds the sessions and whose clients (Rex for Mac, Rex for iOS, the `rex` CLI) attach to it. The image ships the `rex` binary. With `DEVC_REX=1` in `.devc.env`, each container runs its own Rex server and joins your tailnet as device `devc-<project folder>` using Rex's built-in Tailscale. The folder name is lowercased, characters other than letters and digits become hyphens, and the result is cut to 63 characters (`My_App` becomes `devc-my-app`). `1` is the only accepted value; leave the variable unset to keep Rex off.
 
 ```bash
 # .devc.env
@@ -356,6 +356,8 @@ DEVC_REX=1
 devc rebuild    # prints a Tailscale sign-in link on the first start
 ```
 
+Projects created before this feature need `devc template .` followed by `devc rebuild`: the server and `DEVC_REX` only exist in containers created from the new image.
+
 Open the link once to approve the device. Then add `https://devc-<project folder>.<tailnet>.ts.net` in Rex for Mac (**Add Remote Host…**) or Rex for iOS. Your tailnet needs MagicDNS and HTTPS certificates turned on. Only devices signed in with the Tailscale account that approved the link can connect.
 
 What this gives you:
@@ -365,6 +367,8 @@ What this gives you:
 - **Resume** — after a container restart or `devc rebuild`, Rex restores the layout and reruns `claude --resume <id>` in each pane. Server state and the Tailscale login live in the `devc-<project>-rex` volume.
 - **Agent skill** — the SessionStart hook in `.dotfiles/.claude/settings.json` tells Claude it runs inside Rex, so it can split panes and run commands beside itself. The skill itself comes from the host's `~/.claude/skills/rex` (install it on the host with `rex skill setup`).
 - **`rex forward`, `rex cp`, `rex open`** — reach a dev server in the container, copy files, or open a URL or file on the Mac that is attached.
+
+`devc destroy` removes the volume but not the device in your tailnet. Delete it in the Tailscale admin console, otherwise the next container for that project registers under a different name (`devc-<project>-1`).
 
 Without `DEVC_REX`, nothing is started. Claude Code still reports its status to a Rex pane on the host that runs `devc shell`, but those sessions end with the host's Rex server and cannot be resumed.
 
@@ -496,5 +500,7 @@ Lint shell scripts:
 
 ```bash
 shellcheck install.sh .bashrc .zshrc
+shellcheck rex-start.sh rex-start.tests.sh && shfmt -d rex-start.sh rex-start.tests.sh
+./rex-start.tests.sh
 shfmt -i 2 -d install.sh .bashrc
 ```

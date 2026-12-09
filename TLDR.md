@@ -394,6 +394,10 @@ DEVC_GPU=2          # specific count (1-128)
 
 Requires the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html). A `docker-compose.gpu.yml` overlay is generated automatically.
 
+### Rex server over Tailscale
+
+Set `DEVC_REX=1` in `.devc.env`, then `devc rebuild`. The container runs a [Rex](https://www.superlogical.com/rex) server and joins your tailnet as `devc-<project folder>`. Open the printed sign-in link once, then add `https://devc-<project folder>.<tailnet>.ts.net` as a remote host in Rex for Mac or iOS. Details and security notes: [README](README.md#rex-sessions).
+
 ## 15. Quick reference
 
 | What                            | Command                                    |

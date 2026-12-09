@@ -175,7 +175,7 @@ RUN ARCH=${TARGETARCH:-$(dpkg --print-architecture)} && \
   echo "${EXPECTED_SHA}  /tmp/rex.tar.gz" | sha256sum -c - && \
   tar -xzf /tmp/rex.tar.gz -C /home/vscode/.local/bin rex && \
   rm /tmp/rex.tar.gz && \
-  rex version | grep -qF "rex ${REX_VERSION}" && \
+  [ "$(rex version | sed -n 1p)" = "rex ${REX_VERSION}" ] && \
   rex terminfo setup && \
   mkdir -p /home/vscode/.local/state/rex
 
