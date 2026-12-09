@@ -415,7 +415,7 @@ DEVC_REX=1
 
 Sessions, layout and the Tailscale login live in a Docker volume and survive `devc rebuild`. `devc destroy` leaves the device in your tailnet; delete it in the Tailscale admin console.
 
-This is separate from the Tailscale sidecar in section 12 and works with or without it.
+`DEVC_REX=1` is the only setting. Rex brings its own Tailscale and signs in through the link as your user, so it needs no `TS_CLIENT_ID`, `TS_CLIENT_SECRET`, `TS_IMAGE_SHA` or auth key in `.devc.env`. It is separate from the Tailscale sidecar in section 12 and works with or without it; `TS_DISABLED` does not affect it.
 
 **Security:** an attached Rex client lets processes in the container open URLs and files on your Mac (`rex open`). More in the [README](README.md#rex-sessions).
 
