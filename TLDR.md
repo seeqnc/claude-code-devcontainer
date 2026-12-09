@@ -38,7 +38,7 @@ This copies the devcontainer template into `.devcontainer/` and starts the conta
 devc rebuild
 ```
 
-Your shell history, Claude settings, and GitHub auth survive rebuilds. They live in Docker volumes.
+Your shell history, Claude settings, GitHub auth, and Rex sessions survive rebuilds. They live in Docker volumes.
 
 ## 3. Create a GitHub personal access token
 
@@ -114,6 +114,7 @@ CLAUDE_CODE_OAUTH_TOKEN=...    # skip onboarding wizard (see section 8)
 EXA_API_KEY=...                # Exa AI search
 GEMINI_API_KEY=...             # Gemini CLI for /review-pr
 GO_VERSION=1.24.4              # optional Go version override (rebuild required)
+DEVC_REX=1                     # Rex server over Tailscale (see section 15)
 ```
 
 **About `AZURE_FOUNDRY_API_KEY`:** set this one key and the container wires up everything Foundry needs. It feeds both `AZURE_OPENAI_API_KEY` (Azure OpenAI SDKs, pi agents) and `ANTHROPIC_FOUNDRY_API_KEY`, which is what Claude Code itself reads when talking to Foundry. When the key is present, the container shell also sets `CLAUDE_CODE_USE_FOUNDRY=1` and picks sensible default models — so Claude Code runs against your Foundry deployment instead of anthropic.com. Leave it unset and none of this kicks in; `claude` logs in the normal way.
@@ -394,11 +395,31 @@ DEVC_GPU=2          # specific count (1-128)
 
 Requires the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html). A `docker-compose.gpu.yml` overlay is generated automatically.
 
-### Rex server over Tailscale
+## 15. Rex sessions (optional)
 
-Set `DEVC_REX=1` in `.devc.env`, then `devc rebuild`. The container runs a [Rex](https://www.superlogical.com/rex) server and joins your tailnet as `devc-<project folder>`. Open the printed sign-in link once, then add `https://devc-<project folder>.<tailnet>.ts.net` as a remote host in Rex for Mac or iOS. Details and security notes: [README](README.md#rex-sessions).
+[Rex](https://www.superlogical.com/rex) shows which Claude Code sessions are working, blocked or done, across all your containers, in Rex for Mac and iOS. Sessions keep running when you close the app.
 
-## 15. Quick reference
+Prerequisite: MagicDNS and HTTPS certificates turned on in your tailnet.
+
+1. Existing project: run `devc template .` once to pick up the new template files.
+2. Set in `.devc.env`:
+
+```bash
+DEVC_REX=1
+```
+
+3. `devc rebuild`. The container starts a Rex server and joins your tailnet as `devc-<project folder>` (lowercased, other characters become hyphens).
+4. First start only: open the `authenticate` link that `devc` prints.
+5. In Rex for Mac choose **Add Remote Host…** and enter `https://devc-<project folder>.<tailnet>.ts.net`. Same address in Rex for iOS.
+6. Run `claude` in a tab of that host.
+
+Sessions, layout and the Tailscale login live in a Docker volume and survive `devc rebuild`. `devc destroy` leaves the device in your tailnet; delete it in the Tailscale admin console.
+
+This is separate from the Tailscale sidecar in section 12 and works with or without it.
+
+**Security:** an attached Rex client lets processes in the container open URLs and files on your Mac (`rex open`). More in the [README](README.md#rex-sessions).
+
+## 16. Quick reference
 
 | What                            | Command                                    |
 |---------------------------------|--------------------------------------------|
