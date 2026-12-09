@@ -353,6 +353,7 @@ DEVC_REX=1
 ```
 
 ```bash
+devc template . # required for projects created before Rex support; review local template customizations first
 devc rebuild    # prints a Tailscale sign-in link on the first start
 ```
 
