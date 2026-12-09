@@ -163,6 +163,22 @@ RUN ARCH=${TARGETARCH:-$(dpkg --print-architecture)} && \
   tar -xzf /tmp/prek.tar.gz --strip-components=1 -C /home/vscode/.local/bin && \
   rm /tmp/prek.tar.gz
 
+# Install Rex (terminal multiplexer server; started by rex-start.sh when DEVC_REX is set)
+ARG REX_VERSION=1.0.1
+ARG REX_COMMIT=fd6318a2a8b1aeb29f554dc25d55aaaa8febbdb0
+ARG REX_SHA_AMD64=5edbd023e837b88cc376b547ac0c8408091930ba61cb941e5b429da1e22a19ac
+ARG REX_SHA_ARM64=8668f9a895c444e18c6df83094e290cdb920c5ae7cbc92eb4d3e12fc10d05cea
+RUN ARCH=${TARGETARCH:-$(dpkg --print-architecture)} && \
+  EXPECTED_SHA=$([ "$ARCH" = "amd64" ] && echo "$REX_SHA_AMD64" || echo "$REX_SHA_ARM64") && \
+  curl -fsSL "https://blob.superlogical.com/download/rex/stable/${REX_COMMIT}/rex-linux-${ARCH}.tar.gz" \
+    -o /tmp/rex.tar.gz && \
+  echo "${EXPECTED_SHA}  /tmp/rex.tar.gz" | sha256sum -c - && \
+  tar -xzf /tmp/rex.tar.gz -C /home/vscode/.local/bin rex && \
+  rm /tmp/rex.tar.gz && \
+  rex version | grep -qF "rex ${REX_VERSION}" && \
+  rex terminfo setup && \
+  mkdir -p /home/vscode/.local/state/rex
+
 # Install neovim
 ARG NVIM_VERSION=0.12.0
 RUN ARCH=${TARGETARCH:-$(dpkg --print-architecture)} && \
@@ -261,3 +277,4 @@ RUN echo 'source ~/.zshrc.custom' >> /home/vscode/.zshrc
 
 # Copy post_install script
 COPY --chown=vscode:vscode post_install.py /opt/post_install.py
+COPY --chown=vscode:vscode --chmod=755 rex-start.sh /opt/rex-start.sh

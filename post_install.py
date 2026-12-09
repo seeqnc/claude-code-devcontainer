@@ -258,6 +258,7 @@ def fix_directory_ownership():
         Path.home() / ".pi",
         Path("/commandhistory"),
         Path.home() / ".config" / "gh",
+        Path.home() / ".local" / "state" / "rex",
     ]
 
     for dir_path in dirs_to_fix:
