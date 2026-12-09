@@ -37,6 +37,7 @@
     "source=devc-${localWorkspaceFolderBasename}-bashhistory,target=/commandhistory,type=volume",
     "source=devc-${localWorkspaceFolderBasename}-config,target=/home/vscode/.claude,type=volume",
     "source=devc-${localWorkspaceFolderBasename}-gh,target=/home/vscode/.config/gh,type=volume",
+    "source=devc-${localWorkspaceFolderBasename}-rex,target=/home/vscode/.local/state/rex,type=volume",
     "source=${localEnv:HOME}/.gitconfig,target=/home/vscode/.gitconfig,type=bind,readonly",
     "source=${localWorkspaceFolder}/.devcontainer,target=/workspace/.devcontainer,type=bind,readonly",
     "source=${localEnv:HOME}/.claude/CLAUDE.md,target=/opt/host-claude/CLAUDE.md,type=bind,readonly",
@@ -65,6 +66,9 @@
     "NPM_CONFIG_MINIMUM_RELEASE_AGE": "1440",
     "PYTHONDONTWRITEBYTECODE": "1",
     "PIP_DISABLE_PIP_VERSION_CHECK": "1",
+    "REX_AUTOSTART": "0",
+    "DEVC_REX": "${localEnv:DEVC_REX}",
+    "DEVC_REX_HOSTNAME": "devc-${localWorkspaceFolderBasename}",
     "CODEX_AZURE_BASE_URL": "${localEnv:CODEX_AZURE_BASE_URL}",
     "ANTHROPIC_API_KEY": "${localEnv:ANTHROPIC_API_KEY}",
     "OPENAI_API_KEY": "${localEnv:OPENAI_API_KEY}",
@@ -81,5 +85,6 @@
   },
   "initializeCommand": "{ test -f \"$HOME/.gitconfig\" || touch \"$HOME/.gitconfig\"; } && mkdir -p \"$HOME/.claude/commands\" \"$HOME/.claude/skills\" \"$HOME/.claude/rules\" \"$HOME/.claude/docs\" && { test -f \"$HOME/.claude/CLAUDE.md\" || touch \"$HOME/.claude/CLAUDE.md\"; } && mkdir -p \"$HOME/.codex/skills\" && { test -f \"$HOME/.codex/hooks.json\" || echo '{}' > \"$HOME/.codex/hooks.json\"; } && mkdir -p \"$HOME/.pi/agent/skills\" \"$HOME/.pi/agent/extensions\" && { test -f \"$HOME/.pi/agent/settings.json\" || echo '{}' > \"$HOME/.pi/agent/settings.json\"; } && { test -f \"$HOME/.pi/agent/models.json\" || echo '{}' > \"$HOME/.pi/agent/models.json\"; }",
   "workspaceFolder": "/workspace",
-  "postCreateCommand": "uv run --no-project /opt/post_install.py"
+  "postCreateCommand": "uv run --no-project /opt/post_install.py",
+  "postStartCommand": "[ ! -x /opt/rex-start.sh ] || /opt/rex-start.sh || echo 'rex-start.sh failed (see above); the container is otherwise ready' >&2"
 }

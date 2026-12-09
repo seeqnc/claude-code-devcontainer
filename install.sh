@@ -681,6 +681,7 @@ extract_mounts_to_file() {
         (contains("target=/commandhistory,") | not) and
         (contains("target=/home/vscode/.claude,") | not) and
         (contains("target=/home/vscode/.config/gh,") | not) and
+        (contains("target=/home/vscode/.local/state/rex,") | not) and
         (contains("target=/home/vscode/.gitconfig,") | not) and
         (contains("target=/workspace/.devcontainer,") | not) and
         (contains("target=/home/vscode/.claude/CLAUDE.md,") | not) and
@@ -758,6 +759,62 @@ update_devcontainer_mounts() {
 	echo "$updated" >"$devcontainer_json"
 }
 
+# DEVC_REX accepts only "1". Any other non-empty value is rejected so that
+# DEVC_REX=0 cannot turn the server on by accident.
+check_rex_setting() {
+	case "${DEVC_REX:-}" in
+	"" | 1) ;;
+	*)
+		log_error "DEVC_REX must be 1 or unset (got: $DEVC_REX)"
+		exit 1
+		;;
+	esac
+}
+
+# Print how to reach the container's Rex server (sign-in link on first start).
+# The server is started inside the container by rex-start.sh when DEVC_REX=1.
+show_rex_status() {
+	local workspace_folder="$1"
+
+	[[ "${DEVC_REX:-}" == "1" ]] || return 0
+
+	# Exit codes: 3 = container predates DEVC_REX, 4 = server not running.
+	# Tailscale needs a few seconds to hand out a sign-in link or come online.
+	# shellcheck disable=SC2016  # single quotes intentional; script runs inside the container
+	local script='set -uo pipefail
+[ "${DEVC_REX:-}" = "1" ] || exit 3
+for _ in $(seq 1 20); do
+  status_json=$(rex server status --json) || exit 4
+  jq -e ".tailscale | .state != \"needs_login\" or ((.auth_url // \"\") != \"\")" <<<"$status_json" >/dev/null && break
+  sleep 1
+done
+rex server status | awk "/^tailscale:/ {show = 1; print; next} show && /^  / {print; next} {show = 0}"'
+
+	local status exec_stderr rc=0
+	exec_stderr=$(mktemp)
+	status=$(devcontainer exec --workspace-folder "$workspace_folder" bash -c "$script" 2>"$exec_stderr") || rc=$?
+
+	case "$rc" in
+	0) ;;
+	3) log_warn "DEVC_REX is not set inside the container (created before it was enabled). Run: devc rebuild" ;;
+	4) log_warn "Rex server is not running. Start it with: devc exec /opt/rex-start.sh" ;;
+	*) log_warn "Could not read Rex server status (exit $rc): $(tail -n 1 "$exec_stderr")" ;;
+	esac
+	rm -f "$exec_stderr"
+	[[ "$rc" -eq 0 ]] || return 0
+
+	if [[ -z "$status" ]]; then
+		log_warn "Rex server is running without Tailscale. Restart it: devc exec rex server stop && devc exec /opt/rex-start.sh"
+		return 0
+	fi
+
+	log_info "Rex server:"
+	echo "$status"
+	if [[ "$status" == *"authenticate:"* ]]; then
+		log_info "Open the authenticate link once. Then add https://<device>.<tailnet>.ts.net in Rex (Add Remote Host…)."
+	fi
+}
+
 cmd_template() {
 	local target_dir="${1:-.}"
 	target_dir="$(cd "$target_dir" 2>/dev/null && pwd)" || {
@@ -792,6 +849,7 @@ cmd_template() {
 	cp "$SCRIPT_DIR/docker-compose.yml" "$devcontainer_dir/"
 	cp "$SCRIPT_DIR/devcontainer.json" "$devcontainer_dir/"
 	cp "$SCRIPT_DIR/post_install.py" "$devcontainer_dir/"
+	cp "$SCRIPT_DIR/rex-start.sh" "$devcontainer_dir/"
 
 	# Copy .devc.env.example so users know which env vars to set
 	if [[ -f "$SCRIPT_DIR/.devc.env.example" ]]; then
@@ -828,6 +886,7 @@ cmd_up() {
 
 	check_devcontainer_cli
 	load_env_file "$workspace_folder"
+	check_rex_setting
 	check_no_sys_admin "$workspace_folder"
 	setup_worktree_mount "$workspace_folder"
 	setup_port_publishing "$workspace_folder"
@@ -841,6 +900,7 @@ cmd_up() {
 
 	devcontainer up --workspace-folder "$workspace_folder"
 	log_success "Devcontainer started"
+	show_rex_status "$workspace_folder"
 }
 
 cmd_rebuild() {
@@ -849,6 +909,7 @@ cmd_rebuild() {
 
 	check_devcontainer_cli
 	load_env_file "$workspace_folder"
+	check_rex_setting
 	check_no_sys_admin "$workspace_folder"
 	setup_worktree_mount "$workspace_folder"
 	setup_port_publishing "$workspace_folder"
@@ -862,6 +923,7 @@ cmd_rebuild() {
 
 	devcontainer up --workspace-folder "$workspace_folder" --remove-existing-container
 	log_success "Devcontainer rebuilt"
+	show_rex_status "$workspace_folder"
 }
 
 cmd_down() {
@@ -972,6 +1034,9 @@ HEADER
 	echo "# Optional — GPU passthrough: \"all\" or number of GPUs (requires NVIDIA Container Toolkit)"
 	echo "# DEVC_GPU=all"
 	echo ""
+	echo "# Optional — Rex server in the container, reachable over Tailscale"
+	echo "# DEVC_REX=1"
+	echo ""
 	echo "# Optional — SSH key for signed git commits (absolute path on host)"
 	echo "# GIT_SIGNING_KEY=~/.ssh/id_ed25519"
 	echo ""
@@ -1018,6 +1083,7 @@ cmd_mount() {
 	check_devcontainer_cli
 
 	load_env_file "$workspace_folder"
+	check_rex_setting
 	setup_worktree_mount "$workspace_folder"
 	setup_port_publishing "$workspace_folder"
 	setup_gpu_passthrough "$workspace_folder"
@@ -1034,6 +1100,7 @@ cmd_mount() {
 	devcontainer up --workspace-folder "$workspace_folder" --remove-existing-container
 
 	log_success "Mount added: $host_path → $container_path"
+	show_rex_status "$workspace_folder"
 }
 
 cmd_sync() {

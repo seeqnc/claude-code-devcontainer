@@ -343,6 +343,38 @@ git status      # Works — full git history, commits, rebases all functional
 - The main repository's `.git/` directory must be accessible to Docker (on macOS, paths under `/Users/` are shared by default)
 - The worktree mount persists in `devcontainer.json` as a custom mount and survives `devc template` updates
 
+## Rex Sessions
+
+[Rex](https://www.superlogical.com/rex) is a terminal multiplexer whose server holds the sessions and whose clients (Rex for Mac, Rex for iOS, the `rex` CLI) attach to it. The image ships the `rex` binary. With `DEVC_REX=1` in `.devc.env`, each container runs its own Rex server and joins your tailnet as device `devc-<project folder>` using Rex's built-in Tailscale. The folder name is lowercased, characters other than letters and digits become hyphens, and the result is cut to 63 characters (`My_App` becomes `devc-my-app`). `1` is the only accepted value; leave the variable unset to keep Rex off.
+
+```bash
+# .devc.env
+DEVC_REX=1
+```
+
+```bash
+devc template . # required for projects created before Rex support; review local template customizations first
+devc rebuild    # prints a Tailscale sign-in link on the first start
+```
+
+Projects created before this feature need `devc template .` followed by `devc rebuild`: the server and `DEVC_REX` only exist in containers created from the new image.
+
+Open the link once to approve the device. Then add `https://devc-<project folder>.<tailnet>.ts.net` in Rex for Mac (**Add Remote Host…**) or Rex for iOS. Your tailnet needs MagicDNS and HTTPS certificates turned on. Only devices signed in with the Tailscale account that approved the link can connect.
+
+What this gives you:
+
+- **Attention overview** — Claude Code reports working / blocked / done to Rex, shown as tab indicators, in the Activity sidebar, and as macOS notifications, across all containers you added as hosts.
+- **Sessions outlive the client** — quitting or updating the Rex app does not stop agents. They stop with the container.
+- **Resume** — after a container restart or `devc rebuild`, Rex restores the layout and reruns `claude --resume <id>` in each pane. Server state and the Tailscale login live in the `devc-<project>-rex` volume.
+- **Agent skill** — the SessionStart hook in `.dotfiles/.claude/settings.json` tells Claude it runs inside Rex, so it can split panes and run commands beside itself. The skill itself comes from the host's `~/.claude/skills/rex` (install it on the host with `rex skill setup`).
+- **`rex forward`, `rex cp`, `rex open`** — reach a dev server in the container, copy files, or open a URL or file on the Mac that is attached.
+
+`devc destroy` removes the volume but not the device in your tailnet. Delete it in the Tailscale admin console, otherwise the next container for that project registers under a different name (`devc-<project>-1`).
+
+Without `DEVC_REX`, nothing is started. Claude Code still reports its status to a Rex pane on the host that runs `devc shell`, but those sessions end with the host's Rex server and cannot be resumed.
+
+> **Security:** a Rex client attached to a container's server is a channel from the container back to your machine. Any process in the container, including an agent in `bypassPermissions` mode, can run `rex open` to open URLs on the attached Mac and to download files to it and open them in their default app. Leave Remote Control off in the Rex app. Scrollback and saved resume commands are stored unencrypted in the `devc-<project>-rex` volume.
+
 ## Network Isolation
 
 By default, containers have full outbound network access. For stricter security, use iptables to restrict network access.
@@ -378,7 +410,7 @@ This devcontainer provides **filesystem isolation** but not complete sandboxing.
 
 **Sandboxed:** Filesystem (host files inaccessible), processes (isolated from host), package installations (stay in container)
 
-**Not sandboxed:** Network (full outbound by default—see [Network Isolation](#network-isolation)), git identity (`~/.gitconfig` mounted read-only), Docker socket (not mounted by default)
+**Not sandboxed:** Network (full outbound by default—see [Network Isolation](#network-isolation)), git identity (`~/.gitconfig` mounted read-only), Docker socket (not mounted by default), attached Rex clients when `DEVC_REX` is set (see [Rex Sessions](#rex-sessions))
 
 The container auto-configures `bypassPermissions` mode—Claude runs commands without confirmation. This would be risky on a host machine, but the container itself is the sandbox.
 
@@ -392,7 +424,7 @@ The container auto-configures `bypassPermissions` mode—Claude runs commands wi
 | Search & nav | `rg`, `fd`, `fzf`, `zoxide` (`j` to jump) |
 | Dev tools | `tmux`, `delta`, `bat`, `eza`, `lazygit`, `ast-grep`, `codex`, `gemini` |
 | Network | `iptables`, `ipset`, `dnsutils` |
-| Volumes (survive rebuilds) | Command history (`/commandhistory`), Claude config (`~/.claude`), GitHub CLI auth (`~/.config/gh`) |
+| Volumes (survive rebuilds) | Command history (`/commandhistory`), Claude config (`~/.claude`), GitHub CLI auth (`~/.config/gh`), Rex server state (`~/.local/state/rex`) |
 | Host mounts | `~/.gitconfig`, `.devcontainer/`, `~/.claude/{CLAUDE.md,commands,skills,rules,docs}` (all read-only) |
 | API keys | `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `EXA_API_KEY`, `GH_TOKEN`, `GEMINI_API_KEY` (from host env) |
 | Claude plugins | [anthropics](https://github.com/anthropics/claude-code-plugins) + [trailofbits](https://github.com/trailofbits/claude-code-plugins) skills, [everything-claude-code](https://github.com/nicobailon/everything-claude-code) |
@@ -469,5 +501,7 @@ Lint shell scripts:
 
 ```bash
 shellcheck install.sh .bashrc .zshrc
+shellcheck rex-start.sh rex-start.tests.sh && shfmt -d rex-start.sh rex-start.tests.sh
+./rex-start.tests.sh
 shfmt -i 2 -d install.sh .bashrc
 ```
